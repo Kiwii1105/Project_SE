@@ -40,7 +40,7 @@ requirements.txt     thư viện cần cài
 ### 1. Cài thư viện
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # Windows;  macOS/Linux: source .venv/bin/activate
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -74,9 +74,9 @@ python -c "import secrets; print(secrets.token_hex(32))"
 ## Chạy
 
 ```bash
-python seed.py          # tạo tài khoản demo và 3 môn mẫu (CS101, MA101, PH101)
-python load_sample.py   # (tùy chọn) nạp thêm 6 môn mẫu
-python app.py           # mở http://127.0.0.1:5000
+python seed.py    
+python load_sample.py
+python app.py
 ```
 
 Tài khoản demo do `seed.py` tạo (mật khẩu `123456`):
@@ -90,7 +90,7 @@ Các môn của `seed.py` và `load_sample.py` thuộc giảng viên demo. Muố
 
 Chạy thử không cần Firebase (dữ liệu mất khi tắt server, đăng nhập vẫn cần Firebase):
 ```bash
-EDUMATE_STORE=memory python app.py        # Windows PowerShell: $env:EDUMATE_STORE="memory"; python app.py
+EDUMATE_STORE=memory python app.py
 ```
 
 ## Kiểm thử
