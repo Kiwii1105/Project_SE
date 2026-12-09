@@ -2,12 +2,13 @@
 import os
 import unittest
 from datetime import datetime, timedelta
+from unittest import mock
 
 os.environ["EDUMATE_STORE"] = "memory"  # test không đụng tới Firebase thật
 os.environ["FIREBASE_API_KEY"] = "test-key"
 os.environ["FIREBASE_PROJECT_ID"] = "edumate-test"
 
-import app as edumate  # noqa: E402  (phải import sau khi đặt biến môi trường)
+import app as edumate
 
 
 def fake_verify(token):
@@ -199,12 +200,11 @@ class ApiTests(unittest.TestCase):
 
 
 try:
-    import cryptography  # noqa: F401
-    from google.auth import crypt, jwt
+    import time
+
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
-    from unittest import mock
-    import time
+    from google.auth import crypt, jwt
     HAVE_CRYPTO = True
 except ImportError:
     HAVE_CRYPTO = False

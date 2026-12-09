@@ -26,7 +26,7 @@ try:  # đọc file .env nếu có (tùy chọn)
 except ImportError:
     pass
 
-from store import AlreadyExists, make_store  # noqa: E402
+from store import AlreadyExists, make_store
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VN_TZ = timezone(timedelta(hours=7))  # Asia/Ho_Chi_Minh (không có DST)
@@ -617,4 +617,4 @@ def answer_question(qid):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", port=int(os.environ.get("PORT", 5000)))
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", port=int(os.environ.get("PORT", "5000")))
