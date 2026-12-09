@@ -1,43 +1,116 @@
 # EduMate
 
-Website hỗ trợ sinh viên **quản lý môn học, thời khóa biểu, bài tập / kỳ thi** và **hỏi đáp với giảng viên**.
-Đồ án môn Nhập môn Công nghệ phần mềm, nhóm **SEEKers**.
+EduMate là ứng dụng web hỗ trợ sinh viên quản lý môn học, thời khóa biểu, bài tập/kỳ thi và trao đổi hỏi đáp với giảng viên.
 
-- Frontend: HTML / CSS / JavaScript thuần (một file `static/index.html`)
-- Backend: Python **Flask**
-- Đăng nhập: **Firebase Authentication** (email + mật khẩu)
-- Dữ liệu: **Cloud Firestore** (hoặc RAM khi chạy test)
+**Dùng thử trực tuyến:** https://project-se-yafn.onrender.com
 
-## Chức năng
+> Public web có thể cần vài giây khởi động lần đầu nếu dịch vụ đang ở trạng thái sleep.
 
-| Vai trò | Việc làm được |
-|---|---|
-| Sinh viên | Đăng ký / hủy môn học · xem thời khóa biểu tuần · xem bài tập và kỳ thi (quá hạn, hôm nay, sắp đến hạn) · đánh dấu đã làm · đặt câu hỏi và trả lời trong môn đã đăng ký |
-| Giảng viên | Tạo môn học · **nhận / thôi phụ trách** môn đã có · thêm / xóa buổi học, bài tập, kỳ thi · xem và trả lời câu hỏi của sinh viên trong môn mình phụ trách |
+## Tính năng
 
-Quy tắc chính:
-- Hai buổi học **trùng giờ** nếu cùng thứ và giờ chồng lên nhau; học liền kề (hết 9:30, bắt đầu 9:30) không tính trùng. Hệ thống từ chối khi sinh viên đăng ký, giảng viên thêm buổi dạy, hoặc nhận phụ trách môn mà bị trùng.
-- Một môn có thể do nhiều giảng viên phụ trách: người tạo môn và những người bấm **Nhận phụ trách**.
-- Thời khóa biểu và hạn nộp luôn tính lại từ database mỗi lần gọi API, nên giảng viên sửa môn thì sinh viên thấy ngay.
-- Giờ tính theo múi giờ Việt Nam (UTC+7).
+### Sinh viên
+- Đăng ký và hủy đăng ký môn học.
+- Xem lịch học theo tuần.
+- Xem bài tập và kỳ thi theo trạng thái: quá hạn, hôm nay, sắp đến hạn hoặc sắp tới.
+- Đánh dấu bài tập/kỳ thi đã hoàn thành.
+- Đặt câu hỏi trong các môn đã đăng ký.
+- Xem câu trả lời của giảng viên hoặc sinh viên khác.
 
-## Cấu trúc thư mục
+### Giảng viên
+- Tạo môn học mới.
+- Nhận hoặc thôi phụ trách môn học của giảng viên khác.
+- Thêm hoặc xóa buổi học.
+- Thêm hoặc xóa bài tập và kỳ thi.
+- Xem và trả lời câu hỏi của sinh viên trong môn mình phụ trách.
+- Quản lý lịch dạy mà không để trùng giờ.
 
+## Quy tắc quan trọng
+
+- Hai buổi học trùng giờ nếu cùng thứ và khoảng thời gian giao nhau.
+- Hai buổi liền kề, ví dụ buổi trước kết thúc 09:30 và buổi sau bắt đầu 09:30, không bị coi là trùng.
+- Sinh viên không thể đăng ký hai môn có buổi học trùng giờ.
+- Giảng viên không thể thêm buổi dạy trùng lịch hoặc nhận phụ trách môn có lịch trùng.
+- Một môn có thể có nhiều giảng viên phụ trách.
+- Thời gian của hệ thống sử dụng múi giờ Việt Nam (UTC+7).
+
+## Tài khoản mẫu
+
+Nếu trang public hoặc môi trường local đã được nạp dữ liệu mẫu, có thể dùng:
+
+| Vai trò | Email | Mật khẩu |
+|---|---|---|
+| Giảng viên | `gv@edumate.test` | `123456` |
+| Sinh viên | `sv@edumate.test` | `123456` |
+
+Tài khoản này chủ yếu dùng để kiểm thử và demo. Nếu triển khai công khai, nên đổi mật khẩu hoặc không giữ tài khoản demo.
+
+## Hướng dẫn sử dụng
+
+### Trải nghiệm với vai trò sinh viên
+
+1. Mở https://project-se-yafn.onrender.com.
+2. Chọn **Đăng nhập**, nhập tài khoản sinh viên.
+3. Mở tab **Môn học** và đăng ký môn.
+4. Mở tab **Thời khóa biểu** để xem các buổi học theo tuần.
+5. Mở tab **Bài tập** để xem deadline và đánh dấu công việc đã hoàn thành.
+6. Mở tab **Hỏi đáp** để đặt câu hỏi và xem câu trả lời.
+
+### Trải nghiệm với vai trò giảng viên
+
+1. Đăng nhập bằng tài khoản giảng viên.
+2. Tạo môn học bằng **Mã môn** và **Tên môn**.
+3. Thêm buổi học, bài tập hoặc kỳ thi cho môn do mình phụ trách.
+4. Có thể chọn **Nhận phụ trách** ở môn của giảng viên khác nếu lịch dạy không trùng.
+5. Mở tab **Hỏi đáp** để xem và trả lời câu hỏi của sinh viên.
+
+## Công nghệ sử dụng
+
+- Giao diện: HTML, CSS và JavaScript.
+- Backend: Python Flask.
+- Đăng nhập: Firebase Authentication.
+- Dữ liệu: Google Cloud Firestore.
+- Deploy: Render.
+
+Luồng đăng nhập:
+
+```text
+Người dùng nhập email/mật khẩu
+        ↓
+Firebase Authentication xác thực
+        ↓
+Trình duyệt gửi Firebase ID token đến Flask
+        ↓
+Flask xác minh token và lưu phiên đăng nhập bằng cookie
 ```
-app.py               backend: thuật toán, xác thực, API
-store.py             lớp truy cập dữ liệu (Firestore / RAM)
-static/index.html    toàn bộ giao diện
-seed.py              tạo 2 tài khoản demo + 3 môn mẫu
-load_sample.py       nạp thêm 6 môn mẫu từ sample_data.json
-sample_data.json     dữ liệu môn học, buổi học, bài tập mẫu
-test_app.py          11 test (thuật toán, API, xác minh token)
-requirements.txt     thư viện cần cài
-.env.example         mẫu cấu hình (sao chép thành .env)
+
+## Cấu trúc mã nguồn
+
+```text
+Project_SE/
+├── README.md
+├── src/
+│   ├── app.py                 # Flask API và logic nghiệp vụ
+│   ├── store.py               # Lớp truy cập Firestore/MemoryStore
+│   ├── static/
+│   │   └── index.html         # Giao diện web
+│   ├── seed.py                # Tạo tài khoản và dữ liệu demo
+│   ├── load_sample.py         # Nạp dữ liệu môn học mẫu
+│   ├── sample_data.json       # Dữ liệu mẫu
+│   ├── test_app.py            # Unit và API tests
+│   └── requirements.txt       # Thư viện Python
+└── docs/
+    ├── desgin/                # C4, ERD, UML và mockup
+    └── test/                  # Test plan và evidence
 ```
 
-## Cài đặt (làm một lần)
+## Chạy EduMate trên máy local
+
+Yêu cầu: Python 3.10 trở lên.
 
 ### 1. Cài thư viện
+
+Từ thư mục `Project_SE/src`:
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
@@ -45,124 +118,105 @@ pip install -r requirements.txt
 ```
 
 ### 2. Cấu hình Firebase
-Authentication và Firestore phải thuộc **cùng một Firebase project**.
 
-1. **Bật đăng nhập email**: Firebase Console → Authentication → Sign-in method → **Email/Password** → Enable.
-2. **Tạo Firestore**: Build → Firestore Database → *Create database* (mode Production, chọn region, ví dụ `asia-southeast1`). Bước này bắt buộc, nếu thiếu sẽ báo lỗi *"database (default) does not exist"*.
-3. **Lấy cấu hình web**: Project settings → General → Your apps → thêm **Web app** (`</>`) → copy `apiKey`, `projectId`, `authDomain`, `appId`.
-4. **Lấy khóa Firestore**: Project settings → Service accounts → *Generate new private key*, đặt file JSON cạnh `app.py`. **Không commit file này.**
-5. Tạo file cấu hình rồi điền các giá trị trên:
-   ```bash
-   cp .env.example .env
-   ```
+EduMate cần Firebase Authentication và Cloud Firestore thuộc cùng một Firebase project.
 
-| Biến trong `.env` | Ý nghĩa |
+1. Bật **Email/Password** trong Firebase Authentication.
+2. Tạo Firestore database.
+3. Thêm một Web app trong Firebase và lấy `apiKey`, `projectId`, `authDomain` và `appId`.
+4. Tạo Service Account key cho Firestore.
+5. Sao chép `.env.example` thành `.env` và điền thông tin cấu hình.
+6. Không commit file `.env` hoặc file khóa JSON.
+
+Các biến cấu hình chính:
+
+| Biến | Ý nghĩa |
 |---|---|
-| `SECRET_KEY` | Chuỗi ngẫu nhiên dài để ký cookie phiên. Đừng để trống |
-| `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` | Từ cấu hình Web app |
-| `FIREBASE_AUTH_DOMAIN` | Bỏ trống thì dùng `<projectId>.firebaseapp.com` |
-| `FIREBASE_CREDENTIALS` | Đường dẫn file service account (khi phát triển) |
-| `FIREBASE_CREDENTIALS_JSON` | Nội dung JSON của service account (khi deploy, thay cho file) |
-| `EDUMATE_STORE` | `firestore` (mặc định) hoặc `memory` (chạy thử không cần Firebase) |
-| `PORT`, `FLASK_DEBUG` | Cổng (mặc định 5000), `1` để bật debug |
+| `SECRET_KEY` | Khóa bí mật để ký cookie phiên Flask |
+| `FIREBASE_API_KEY` | API key của Firebase Web app |
+| `FIREBASE_PROJECT_ID` | Firebase project ID |
+| `FIREBASE_AUTH_DOMAIN` | Domain xác thực Firebase |
+| `FIREBASE_APP_ID` | Firebase Web app ID |
+| `FIREBASE_CREDENTIALS` | Đường dẫn service account JSON khi chạy local |
+| `FIREBASE_CREDENTIALS_JSON` | Nội dung service account JSON khi deploy |
+| `EDUMATE_STORE` | `firestore` cho dữ liệu thật hoặc `memory` cho test |
 
-Tạo `SECRET_KEY` ngẫu nhiên:
+Tạo `SECRET_KEY` mới:
+
 ```bash
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-## Chạy
+### 3. Nạp dữ liệu và chạy
 
 ```bash
-python seed.py    
+python seed.py
 python load_sample.py
 python app.py
 ```
 
-Tài khoản demo do `seed.py` tạo (mật khẩu `123456`):
+Mở http://127.0.0.1:5000.
 
-| Vai trò | Email |
-|---|---|
-| Giảng viên | `gv@edumate.test` |
-| Sinh viên | `sv@edumate.test` |
+Để chạy thử bằng dữ liệu lưu trong RAM:
 
-Các môn của `seed.py` và `load_sample.py` thuộc giảng viên demo. Muốn đăng nhập bằng giảng viên khác và xem câu hỏi của sinh viên, vào tab **Môn học** rồi bấm **Nhận phụ trách**. `load_sample.py` đọc email giảng viên từ trường `lecturer_email` trong `sample_data.json`, đổi thành email của bạn nếu cần. Chạy lại an toàn: môn đã có sẽ bị bỏ qua.
-
-Chạy thử không cần Firebase (dữ liệu mất khi tắt server, đăng nhập vẫn cần Firebase):
 ```bash
-EDUMATE_STORE=memory python app.py
+set EDUMATE_STORE=memory
+python app.py
 ```
+
+Dữ liệu RAM sẽ mất khi server dừng; đăng nhập vẫn cần Firebase Authentication.
 
 ## Kiểm thử
 
+Chạy bộ unit/API test bằng dữ liệu RAM:
+
 ```bash
-python -m unittest -v
+python -m unittest discover -p "test_*.py" -v
 ```
-11 test, chạy bằng database RAM nên **không chạm vào Firebase thật**: thuật toán trùng lịch và hạn nộp, luồng API (đăng ký môn, hỏi đáp, nhận phụ trách), đăng nhập / đăng xuất, và xác minh token bằng JWT ký cục bộ.
 
-## Luồng đăng nhập
+Bộ test hiện kiểm tra:
 
+- Trùng lịch và xếp thời khóa biểu.
+- Phân loại và sắp xếp deadline.
+- Đăng ký môn, hủy đăng ký và trùng lịch.
+- Đăng nhập, đăng xuất và tạo hồ sơ cho tài khoản chưa có profile.
+- Quyền giảng viên/sinh viên.
+- Nhận phụ trách môn.
+- Hỏi đáp.
+- Xác minh Firebase ID token.
+
+## Deploy
+
+Phiên bản public đang dùng Render:
+
+https://project-se-yafn.onrender.com
+
+Khi deploy một bản mới:
+
+1. Đặt `SECRET_KEY` mạnh.
+2. Truyền `FIREBASE_CREDENTIALS_JSON` thay cho file service account local.
+3. Đặt `EDUMATE_STORE=firestore` và không bật `FLASK_DEBUG`.
+4. Thêm hostname Render vào Firebase Authorized domains.
+5. Chạy bằng Gunicorn:
+
+```bash
+gunicorn app:app
 ```
-Trình duyệt ──(email, mật khẩu)──► Firebase Auth ──► ID token (JWT, sống 1 giờ)
-Trình duyệt ──POST /api/login hoặc /api/register {id_token}──► Flask
-Flask: xác minh chữ ký, hạn, audience, issuer của token ──► cookie phiên Flask
-```
-- Mật khẩu chỉ đi giữa trình duyệt và Firebase, backend không bao giờ thấy.
-- Hồ sơ người dùng ở Firestore: `users/<firebase uid>` gồm `name`, `email`, `role`.
-- Tài khoản có trên Firebase nhưng chưa có hồ sơ (ví dụ tạo từ Console) sẽ tự được tạo hồ sơ **sinh viên** khi đăng nhập.
-- Trình duyệt không lưu token Firebase (`inMemoryPersistence`); phiên do cookie Flask giữ.
 
-## Thuật toán chính (`app.py`, phần "THUẬT TOÁN")
+Render có thể sleep khi không có người truy cập; lần truy cập đầu tiên sau thời gian sleep có thể mất vài giây.
 
-| Hàm | Việc làm |
-|---|---|
-| `overlaps`, `find_conflicts` | Hai buổi trùng nếu cùng thứ và `a.start < b.end` và `b.start < a.end` |
-| `build_timetable` | Sắp buổi học theo (thứ, giờ bắt đầu), gom thành 7 cột |
-| `classify_deadline` | `overdue` / `today` / `soon` (còn ≤ 3 ngày) / `upcoming`, theo UTC+7 |
-| `rank_deadlines` | Việc chưa xong lên trước, sắp theo hạn tăng dần |
+## Giới hạn hiện tại
 
-## API
-
-| Method | Đường dẫn | Quyền |
-|---|---|---|
-| GET | `/api/config` (cấu hình web Firebase cho trình duyệt) | — |
-| POST | `/api/register` `{id_token, name, role}` · `/api/login` `{id_token}` · `/api/logout` · GET `/api/me` | — |
-| GET / POST | `/api/courses` | đăng nhập / giảng viên |
-| POST / DELETE | `/api/courses/<id>/teach` (nhận / thôi phụ trách) | giảng viên |
-| POST / DELETE | `/api/courses/<id>/sessions`, `/api/sessions/<id>` | giảng viên phụ trách |
-| POST / DELETE | `/api/courses/<id>/enroll` | sinh viên |
-| GET | `/api/timetable`, `/api/deadlines` | đăng nhập |
-| POST / DELETE | `/api/courses/<id>/deadlines`, `/api/deadlines/<id>` | giảng viên phụ trách |
-| POST | `/api/deadlines/<id>/done` | sinh viên đã đăng ký |
-| GET | `/api/questions?course_id=` | thành viên môn học |
-| POST | `/api/courses/<id>/questions` | sinh viên đã đăng ký |
-| POST | `/api/questions/<id>/answers` | sinh viên đã đăng ký hoặc giảng viên phụ trách |
-
-## Gỡ lỗi thường gặp
-
-| Triệu chứng | Nguyên nhân và cách xử lý |
-|---|---|
-| `The database (default) does not exist` | Chưa tạo Firestore, hoặc file service account thuộc project khác. Làm bước 2 phần cài đặt, kiểm tra `FIREBASE_PROJECT_ID` |
-| `no secret key was set` | `SECRET_KEY` trong `.env` bị trống. Đặt một chuỗi ngẫu nhiên |
-| 401 `Thiếu id_token` khi đăng nhập | Trình duyệt đang dùng `index.html` cũ. Thay bằng bản hiện tại và tải lại bằng Ctrl+F5 |
-| 401 `Token used too early` (xem log của Flask) | Đồng hồ máy lệch so với Firebase. Bật đồng bộ thời gian tự động trong Windows (Settings → Time & language → Sync now). Server cho phép lệch tối đa 60 giây |
-| Danh sách môn học trống | Chưa có dữ liệu. Chạy `python seed.py` và `python load_sample.py` |
-| Giảng viên không thấy câu hỏi | Giảng viên chưa phụ trách môn đó. Vào tab Môn học bấm **Nhận phụ trách** |
-
-## Triển khai (deploy)
-
-1. Đặt `SECRET_KEY` mạnh và `FIREBASE_CREDENTIALS_JSON` (nội dung JSON) thay cho file.
-2. Thêm tên miền vào Firebase Console → Authentication → Settings → **Authorized domains** (`localhost` có sẵn).
-3. Chạy bằng một WSGI server (ví dụ `gunicorn app:app`) thay vì `python app.py`.
-
-## Hạn chế hiện tại và việc nên làm tiếp
-
-- Ai cũng tự chọn được vai trò giảng viên khi đăng ký. Nên dùng mã mời hoặc để quản trị viên duyệt, rồi chuyển vai trò sang Firebase custom claims.
-- Chưa bắt xác minh email (`email_verified`) và chưa có "quên mật khẩu" (Firebase có sẵn `sendPasswordResetEmail`).
-- Dữ liệu cũ trong Firestore tạo trước khi dùng Firebase Auth (collection `users` có `password_hash`) không còn dùng được: xóa đi rồi chạy lại `seed.py`.
-- Khi giảng viên đổi giờ học, chưa cảnh báo những sinh viên bị trùng lịch mới.
-- Tính năng trong proposal chưa làm: nhắc deadline (F06), dashboard (F07), đính kèm file (F08), công thức LaTeX (F09).
+- Chưa xác minh email và chưa có tính năng quên mật khẩu.
+- Người đăng ký có thể tự chọn vai trò giảng viên; production nên dùng mã mời hoặc duyệt tài khoản.
+- Chưa có nhắc deadline, dashboard, đính kèm file và công thức LaTeX.
+- Chưa có cảnh báo khi giảng viên thay đổi lịch làm phát sinh trùng lịch mới cho sinh viên.
 
 ## Nhóm thực hiện
 
-Nhóm **SEEKers**: Lê Kiến Quốc (Developer), Nguyễn Xuân Quyên (BA), Nguyễn Hoàng Bảo Khánh (Designer), Lương Duy Phước (Tester).
+Nhóm **SEEKers**:
+
+- Lê Kiến Quốc – Developer
+- Nguyễn Xuân Quyên – BA
+- Nguyễn Hoàng Bảo Khánh – Designer
+- Lương Duy Phước – Tester
