@@ -238,12 +238,10 @@ button{min-height:44px;padding:11px 18px;display:inline-flex;gap:9px;align-items
           </div>
           <p class="helper" id="passwordHelp">Sử dụng ít nhất 6 ký tự.</p>
         </div>
-        <label class="field"><span>Bạn là</span><select name="role"><option value="student">Sinh viên</option><option value="lecturer">Giảng viên</option></select></label>
         <button>Tạo tài khoản <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </form>
       <p id="authError" class="error-box" role="alert" tabindex="-1" hidden></p>
       <p class="auth-switch"><a href="#" id="authSwitch">Chưa có tài khoản? Đăng ký</a></p>
-      <p class="privacy-note"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Xác thực tài khoản qua Firebase</p>
     </div>
   </section>
   <section id="app" hidden>
@@ -277,9 +275,7 @@ async function api(path, method='GET', body){
   if(!r.ok){ const e = new Error(data.error || 'Lỗi '+r.status); e.status = r.status; throw e; }
   return data;
 }
-/* ---------- Firebase Authentication ----------
-   SDK nạp từ CDN khi cần lần đầu; cấu hình lấy từ backend (/api/config, đọc từ .env).
-   Firebase chỉ dùng để xác thực: ID token được gửi cho Flask, Flask giữ phiên bằng cookie. */
+
 const FB_CDN = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const FB_ERR = {
   'auth/invalid-credential':'Sai email hoặc mật khẩu', 'auth/wrong-password':'Sai email hoặc mật khẩu',
@@ -298,7 +294,7 @@ function firebase(){
     try { [appMod, authMod] = await Promise.all([import(FB_CDN+'firebase-app.js'), import(FB_CDN+'firebase-auth.js')]); }
     catch { throw new Error('Không tải được Firebase SDK, hãy kiểm tra kết nối mạng'); }
     const auth = authMod.getAuth(appMod.initializeApp(cfg));
-    await authMod.setPersistence(auth, authMod.browserLocalPersistence); // giữ đăng nhập trên trình duyệt này; mỗi thiết bị tự quản lý phiên riêng
+    await authMod.setPersistence(auth, authMod.browserLocalPersistence);
     return { ...authMod, auth };
   })().catch(e => { fbPromise = null; throw e; });
   return fbPromise;
@@ -392,7 +388,7 @@ async function viewQA(){
   const { questions } = await api('/questions' + (state.qCourse ? `?course_id=${state.qCourse}` : ''));
   const opts = mine.map(c => `<option value="${c.id}" ${String(c.id) === state.qCourse ? 'selected' : ''}>${esc(c.code)} — ${esc(c.name)}</option>`).join('');
   const pending = questions.filter(q => !q.answers.length).length;
-  if(isLecturer()) questions.sort((a, b) => (a.answers.length > 0) - (b.answers.length > 0)); // chưa trả lời lên trước
+  if(isLecturer()) questions.sort((a, b) => (a.answers.length > 0) - (b.answers.length > 0));
   const who = (name, role) => `${esc(name)} ${role === 'lecturer' ? '<span class="badge lecturer">Giảng viên</span>' : ''}`;
   let h = `<div class="qa-toolbar">
       <label class="field" for="qaFilter"><span>Lọc theo môn</span>
@@ -454,7 +450,7 @@ const actions = {
     const cred = await fb.createUserWithEmailAndPassword(fb.auth, d.email, d.password);
     await fb.updateProfile(cred.user, { displayName: d.name });
     const id_token = await cred.user.getIdToken();
-    setUser((await api('/register','POST',{ id_token, name:d.name, role:d.role })).user);
+    setUser((await api('/register','POST',{ id_token, name:d.name })).user);
   },
   async logout(){
     await api('/logout','POST');

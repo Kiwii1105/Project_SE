@@ -13,8 +13,8 @@ Stack: HTML/CSS/JS thuần · Flask · Firebase Authentication (đăng nhập) �
 ## Chạy local
 ```bash
 pip install -r requirements.txt
-python app.py         # mở http://127.0.0.1:5000
-python -m unittest -v # test, chạy bằng database RAM, không đụng Firebase thật
+python app.py
+python -m unittest -v
 ```
 
 Chỉ chạy `python seed.py` trên Firebase project dùng thử: script tạo dữ liệu thật và tài khoản demo mật khẩu yếu.
@@ -32,11 +32,12 @@ Render free web service có thể sleep khi không hoạt động và khởi đ�
 ## Luồng đăng nhập
 ```
 Trình duyệt ──(email, mật khẩu)──► Firebase Auth ──► ID token (JWT, sống 1 giờ)
-Trình duyệt ──POST /api/login hoặc /api/register {id_token}──► Flask
+Trình duyệt ──POST /api/login {id_token} hoặc /api/register {id_token, name}──► Flask
 Flask: xác minh chữ ký + hạn + audience + issuer của token ──► cookie phiên Flask
 ```
 - Mật khẩu chỉ đi giữa trình duyệt và Firebase, backend không bao giờ thấy.
 - Hồ sơ người dùng trong Firestore (`users/<firebase uid>`): `name`, `email`, `role`.
+- Đăng ký luôn tạo hồ sơ **sinh viên**; hồ sơ giảng viên phải được tạo/gán riêng trước lần đăng nhập đầu tiên, không thể chọn trong form đăng ký.
 - Đăng nhập bằng tài khoản có trên Firebase nhưng chưa có hồ sơ (VD: tạo từ Console) sẽ tự tạo hồ sơ **sinh viên**.
 - Trình duyệt không lưu token Firebase (`inMemoryPersistence`); phiên do cookie Flask giữ.
 
@@ -65,7 +66,7 @@ thông tin môn học thì sinh viên thấy ngay, không có dữ liệu cũ b�
 | Method | Đường dẫn | Quyền |
 |---|---|---|
 | GET | `/api/config` (cấu hình web Firebase cho trình duyệt) | — |
-| POST | `/api/register` `{id_token, name, role}` · `/api/login` `{id_token}` · `/api/logout` · GET `/api/me` | — |
+| POST | `/api/register` `{id_token, name}` · `/api/login` `{id_token}` · `/api/logout` · GET `/api/me` | — |
 | GET / POST | `/api/courses` | đăng nhập / giảng viên |
 | POST / DELETE | `/api/courses/<id>/teach` (nhận / thôi phụ trách một môn đã có) | giảng viên |
 | POST / DELETE | `/api/courses/<id>/sessions`, `/api/sessions/<id>` | giảng viên phụ trách |
@@ -83,8 +84,8 @@ Một môn có thể do nhiều giảng viên phụ trách: người tạo môn 
 thêm lịch học, bài tập, kỳ thi cho môn đó. Nhận môn trùng giờ với lịch dạy hiện có sẽ bị từ chối.
 Các môn nạp từ `seed.py` / `load_sample.py` thuộc giảng viên demo, nên giảng viên khác cần nhận phụ trách.
 
-## Việc nên làm tiếp
-- Ai cũng tự chọn được vai trò giảng viên khi đăng ký; nên dùng mã mời hoặc duyệt, rồi chuyển vai trò sang Firebase custom claims.
+## Những chức năng không có
+- Tài khoản giảng viên cần được tạo/gán vai trò riêng ngoài luồng đăng ký; đăng ký công khai chỉ cấp vai trò sinh viên.
 - Chưa bắt xác minh email (`email_verified`) và chưa có "quên mật khẩu" (Firebase có sẵn `sendPasswordResetEmail`).
 - Dữ liệu cũ trong Firestore tạo trước khi dùng Firebase Auth (collection `users` có `password_hash`, id là mã băm email) không còn dùng được: xóa đi rồi chạy lại `seed.py`.
 - Khi giảng viên đổi giờ học, chưa cảnh báo những sinh viên bị trùng lịch mới.
