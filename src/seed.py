@@ -1,7 +1,3 @@
-"""Tạo dữ liệu demo:  python seed.py
-GHI THẬT vào Firestore VÀ tạo 2 tài khoản trong Firebase Authentication (cần FIREBASE_CREDENTIALS).
-Tài khoản demo (mật khẩu đều là 123456): gv@edumate.test, sv@edumate.test
--> mật khẩu yếu, hãy xóa 2 tài khoản này trong Firebase Console trước khi deploy."""
 from datetime import timedelta
 
 from firebase_admin import auth

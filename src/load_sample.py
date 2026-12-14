@@ -1,11 +1,3 @@
-"""Nạp dữ liệu mẫu từ sample_data.json vào database đang cấu hình:  python load_sample.py [file.json]
-
-- Các môn được gắn cho giảng viên có email = "lecturer_email" trong file JSON
-  (mặc định gv@edumate.test, tạo bởi seed.py; có thể đổi thành email giảng viên của bạn).
-- Chạy lại an toàn: môn đã có (theo mã môn) sẽ bị bỏ qua, không tạo trùng.
-- Môn nào có buổi học trùng giờ với lịch dạy hiện có của giảng viên sẽ bị bỏ qua và báo rõ.
-- Hạn nộp tính từ hôm nay (due_in_days) nên dữ liệu mẫu luôn còn mới.
-GHI THẬT vào Firestore (trừ khi đặt EDUMATE_STORE=memory)."""
 import json
 import os
 import sys
@@ -35,7 +27,7 @@ for c in data["courses"]:
         continue
     sessions = [{"weekday": s["weekday"], "start_min": edumate.parse_hhmm(s["start"]),
                  "end_min": edumate.parse_hhmm(s["end"]), "room": s.get("room", "")} for s in c.get("sessions", [])]
-    mine = edumate.sessions_of(edumate.my_course_ids(lecturer))  # đọc lại để tính cả môn vừa nạp
+    mine = edumate.sessions_of(edumate.my_course_ids(lecturer))
     clash = edumate.find_conflicts(sessions, mine)
     if clash:
         skipped.append(f"{code}: {edumate.conflict_message(clash[0][1], 'trùng lịch dạy')}")

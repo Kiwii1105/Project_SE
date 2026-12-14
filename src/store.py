@@ -1,11 +1,3 @@
-"""Lớp truy cập dữ liệu. app.py chỉ nói chuyện với 2 lớp này, nên đổi database
-chỉ cần sửa file này.
-
-- FirestoreStore: Firebase Firestore (dùng thật).
-- MemoryStore:    lưu trong RAM (chạy test, không cần Firebase).
-
-Chọn bằng biến môi trường EDUMATE_STORE = firestore (mặc định) | memory
-"""
 import itertools
 import json
 import os
@@ -51,7 +43,7 @@ class MemoryStore:
 
     def array_append(self, col, doc_id, field, item):
         arr = self._col(col)[doc_id].setdefault(field, [])
-        if item not in arr:  # giống ArrayUnion của Firestore: không thêm trùng
+        if item not in arr:
             arr.append(item)
 
     def array_remove(self, col, doc_id, field, item):
@@ -65,8 +57,8 @@ class FirestoreStore:
         from firebase_admin import credentials, firestore
 
         if not firebase_admin._apps:
-            raw = os.environ.get("FIREBASE_CREDENTIALS_JSON")  # nội dung JSON (dùng khi deploy)
-            path = os.environ.get("FIREBASE_CREDENTIALS")      # đường dẫn file JSON (dùng khi dev)
+            raw = os.environ.get("FIREBASE_CREDENTIALS_JSON")
+            path = os.environ.get("FIREBASE_CREDENTIALS")
             if raw:
                 cred = credentials.Certificate(json.loads(raw))
             elif path:
@@ -85,7 +77,7 @@ class FirestoreStore:
     def create(self, col, doc_id, data):
         from google.api_core.exceptions import AlreadyExists as _Exists
         try:
-            self.db.collection(col).document(doc_id).create(data)  # nguyên tử: lỗi nếu đã tồn tại
+            self.db.collection(col).document(doc_id).create(data)
         except _Exists:
             raise AlreadyExists(doc_id)
 
@@ -99,7 +91,7 @@ class FirestoreStore:
     def where(self, col, **eq):
         from google.cloud.firestore_v1.base_query import FieldFilter
         q = self.db.collection(col)
-        for k, v in eq.items():  # chỉ lọc bằng (==) nên không cần tạo composite index
+        for k, v in eq.items():
             q = q.where(filter=FieldFilter(k, "==", v))
         return [{**s.to_dict(), "id": s.id} for s in q.stream()]
 

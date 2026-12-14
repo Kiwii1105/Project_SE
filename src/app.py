@@ -1,11 +1,3 @@
-"""EduMate - backend tối giản (Flask + Firebase Authentication + Firestore).
-
-Chạy:  python app.py   ->  http://127.0.0.1:5000
-Các thuật toán cốt lõi nằm ở phần "THUẬT TOÁN" (hàm thuần, dễ test).
-Truy cập dữ liệu đi qua store.py (Firestore, hoặc RAM khi EDUMATE_STORE=memory).
-Đăng nhập: trình duyệt đăng nhập bằng Firebase Auth, gửi ID token lên /api/login hoặc
-/api/register; backend xác minh token rồi giữ phiên bằng cookie Flask.
-"""
 import hashlib
 import os
 import re
@@ -20,7 +12,7 @@ from google.auth.exceptions import GoogleAuthError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 
-try:  # đọc file .env nếu có (tùy chọn)
+try:
     from dotenv import load_dotenv
     load_dotenv()
 except ImportError:
@@ -29,7 +21,7 @@ except ImportError:
 from store import AlreadyExists, make_store
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-VN_TZ = timezone(timedelta(hours=7))  # Asia/Ho_Chi_Minh (không có DST)
+VN_TZ = timezone(timedelta(hours=7))
 WEEKDAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 
 app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"), static_url_path="/static")
@@ -46,18 +38,10 @@ app.config.update(
 
 store = make_store()
 
-# Collections trong Firestore: users, courses, class_sessions, enrollments,
-# deadlines, deadline_done, questions (mỗi question chứa mảng `answers`).
-
-
 def key(s):
     """ID document cố định từ email / mã môn -> create() nguyên tử đảm bảo không trùng."""
     return hashlib.sha1(s.encode("utf-8")).hexdigest()[:20]
 
-
-# --------------------------------------------------------------------------
-# THUẬT TOÁN (hàm thuần, không đụng database)
-# --------------------------------------------------------------------------
 class ApiError(Exception):
     def __init__(self, msg, status=400):
         super().__init__(msg)
@@ -123,10 +107,6 @@ def rank_deadlines(items):
     (quá hạn chưa làm sẽ nằm trên cùng vì hạn sớm nhất)."""
     return sorted(items, key=lambda d: (d["done"], d["due_at"]))
 
-
-# --------------------------------------------------------------------------
-# TIỆN ÍCH HTTP / PHÂN QUYỀN
-# --------------------------------------------------------------------------
 @app.errorhandler(ApiError)
 def handle_api_error(e):
     return jsonify(error=e.msg), e.status
@@ -229,10 +209,6 @@ def conflict_message(e, what="Trùng lịch"):
     return (f"{what} với {e['course_code']} ({WEEKDAYS[e['weekday']]} "
             f"{fmt_hhmm(e['start_min'])}–{fmt_hhmm(e['end_min'])})")
 
-
-# --------------------------------------------------------------------------
-# TÀI KHOẢN
-# --------------------------------------------------------------------------
 @app.after_request
 def add_security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -271,9 +247,9 @@ def verify_token(id_token):
         raise ApiError("Thiếu id_token", 401)
     try:
         claims = google_id_token.verify_firebase_token(
-            id_token, google_requests.Request(), audience=project_id, clock_skew_in_seconds=60)  # cho phép đồng hồ máy lệch tới 60 giây
+            id_token, google_requests.Request(), audience=project_id, clock_skew_in_seconds=60)
     except ValueError as e:
-        app.logger.warning("Firebase token bị từ chối: %s", e)  # lý do thật hiện trong cửa sổ terminal
+        app.logger.warning("Firebase token bị từ chối: %s", e)
         raise ApiError("Phiên đăng nhập Firebase không hợp lệ hoặc đã hết hạn", 401)
     except GoogleAuthError:
         raise ApiError("Không kết nối được máy chủ xác thực của Google, hãy thử lại", 503)
@@ -298,16 +274,13 @@ def config():
 
 @app.post("/api/register")
 def register():
-    """Gọi sau khi trình duyệt đã tạo tài khoản trên Firebase Auth: lưu hồ sơ (tên, vai trò)."""
+    """Gọi sau khi trình duyệt đã tạo tài khoản trên Firebase Auth: lưu hồ sơ sinh viên."""
     d = body()
     claims = verify_token(d.get("id_token"))
     name = text(d, "name", 80)
-    role = d.get("role")
-    if role not in ("student", "lecturer"):
-        raise ApiError("Vai trò không hợp lệ")
     uid = claims["sub"]
     try:
-        store.create("users", uid, {"name": name, "email": claims["email"].lower(), "role": role})
+        store.create("users", uid, {"name": name, "email": claims["email"].lower(), "role": "student"})
     except AlreadyExists:
         raise ApiError("Tài khoản này đã có hồ sơ, hãy đăng nhập", 409)
     resp = start_session(uid)
@@ -320,8 +293,6 @@ def login():
     claims = verify_token(body().get("id_token"))
     uid = claims["sub"]
     if not store.get("users", uid):
-        # Tài khoản có trên Firebase nhưng chưa có hồ sơ (VD: tạo từ Firebase Console):
-        # tạo hồ sơ với quyền thấp nhất (sinh viên).
         email = claims["email"].lower()
         try:
             store.create("users", uid, {"name": (claims.get("name") or email.split("@")[0])[:80],
@@ -342,10 +313,6 @@ def me():
     u = current_user()
     return jsonify(user=user_dict(u) if u else None)
 
-
-# --------------------------------------------------------------------------
-# MÔN HỌC + LỊCH HỌC
-# --------------------------------------------------------------------------
 @app.get("/api/courses")
 @require()
 def list_courses():
@@ -360,7 +327,6 @@ def list_courses():
     counts = Counter(e["course_id"] for e in enrollments)
     enrolled = {e["course_id"] for e in enrollments if e["student_id"] == u["id"]}
     mine_ids = {c["id"] for c in courses if u["id"] in teacher_ids(c)} if u["role"] == "lecturer" else set()
-    # Chỉ giảng viên phụ trách mới cần danh sách bài tập/kỳ thi của môn (để quản lý, xóa)
     deadlines = {}
     if mine_ids:
         for d in store.all("deadlines"):
@@ -443,7 +409,6 @@ def add_session(cid):
         raise ApiError("Giờ kết thúc phải sau giờ bắt đầu")
     room = text(d, "room", 30, required=False)
 
-    # Giảng viên không thể dạy 2 lớp cùng lúc
     mine = sessions_of(my_course_ids(g.user))
     conflicts = find_conflicts([{"weekday": weekday, "start_min": start, "end_min": end}], mine)
     if conflicts:
@@ -494,10 +459,6 @@ def unenroll(cid):
 def timetable():
     return jsonify(days=build_timetable(sessions_of(my_course_ids(g.user))))
 
-
-# --------------------------------------------------------------------------
-# DEADLINE / KỲ THI
-# --------------------------------------------------------------------------
 @app.get("/api/deadlines")
 @require()
 def list_deadlines():
@@ -528,7 +489,7 @@ def add_deadline(cid):
     kind = d.get("kind")
     if kind not in ("assignment", "exam"):
         raise ApiError("Loại phải là assignment hoặc exam")
-    due = parse_due(d.get("due_at")).strftime("%Y-%m-%dT%H:%M")  # chuẩn hóa để sort theo chuỗi
+    due = parse_due(d.get("due_at")).strftime("%Y-%m-%dT%H:%M")
     store.add("deadlines", {"course_id": cid, "title": title, "kind": kind, "due_at": due})
     return jsonify(ok=True), 201
 
@@ -540,7 +501,7 @@ def delete_deadline(did):
     if not d:
         raise ApiError("Không tìm thấy deadline", 404)
     own_course(d["course_id"])
-    for r in store.where("deadline_done", deadline_id=did):  # dọn dữ liệu liên quan
+    for r in store.where("deadline_done", deadline_id=did):
         store.delete("deadline_done", r["id"])
     store.delete("deadlines", did)
     return jsonify(ok=True)
@@ -561,10 +522,6 @@ def mark_done(did):
         store.delete("deadline_done", rid)
     return jsonify(ok=True)
 
-
-# --------------------------------------------------------------------------
-# HỎI ĐÁP VỚI GIẢNG VIÊN
-# --------------------------------------------------------------------------
 @app.get("/api/questions")
 @require()
 def list_questions():

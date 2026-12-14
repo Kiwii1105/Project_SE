@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-os.environ["EDUMATE_STORE"] = "memory"  # test không đụng tới Firebase thật
+os.environ["EDUMATE_STORE"] = "memory"
 os.environ["FIREBASE_API_KEY"] = "test-key"
 os.environ["FIREBASE_PROJECT_ID"] = "edumate-test"
 
@@ -25,9 +25,9 @@ class AlgorithmTests(unittest.TestCase):
 
     def test_overlap(self):
         self.assertTrue(edumate.overlaps(self.s(0, "07:00", "09:00"), self.s(0, "08:00", "10:00")))
-        self.assertTrue(edumate.overlaps(self.s(0, "07:00", "11:00"), self.s(0, "08:00", "09:00")))  # lồng nhau
-        self.assertFalse(edumate.overlaps(self.s(0, "07:00", "09:00"), self.s(0, "09:00", "11:00")))  # liền kề
-        self.assertFalse(edumate.overlaps(self.s(0, "07:00", "09:00"), self.s(1, "07:00", "09:00")))  # khác thứ
+        self.assertTrue(edumate.overlaps(self.s(0, "07:00", "11:00"), self.s(0, "08:00", "09:00")))
+        self.assertFalse(edumate.overlaps(self.s(0, "07:00", "09:00"), self.s(0, "09:00", "11:00")))
+        self.assertFalse(edumate.overlaps(self.s(0, "07:00", "09:00"), self.s(1, "07:00", "09:00")))
 
     def test_timetable_sorted(self):
         days = edumate.build_timetable([self.s(2, "13:00", "15:00"), self.s(2, "07:00", "09:00"), self.s(0, "10:00", "11:00")])
@@ -58,10 +58,10 @@ class ApiTests(unittest.TestCase):
     def setUpClass(cls):
         cls._orig_verify, edumate.verify_token = edumate.verify_token, fake_verify
         cls.lect, cls.stu, cls.stu2 = (edumate.app.test_client() for _ in range(3))
-        reg = lambda c, n, e, r: c.post("/api/register", json={"id_token": f"uid-{e}|{e}|{n}", "name": n, "role": r})
-        assert reg(cls.lect, "GV A", "gv@x.vn", "lecturer").status_code == 201
-        assert reg(cls.stu, "SV A", "sv@x.vn", "student").status_code == 201
-        assert reg(cls.stu2, "SV B", "sv2@x.vn", "student").status_code == 201
+        edumate.store.create("users", "uid-gv@x.vn", {"name": "GV A", "email": "gv@x.vn", "role": "lecturer"})
+        assert cls.lect.post("/api/login", json={"id_token": "uid-gv@x.vn|gv@x.vn|GV A"}).status_code == 200
+        assert cls.stu.post("/api/register", json={"id_token": "uid-sv@x.vn|sv@x.vn|SV A", "name": "SV A"}).status_code == 201
+        assert cls.stu2.post("/api/register", json={"id_token": "uid-sv2@x.vn|sv2@x.vn|SV B", "name": "SV B"}).status_code == 201
 
     @classmethod
     def tearDownClass(cls):
@@ -69,31 +69,26 @@ class ApiTests(unittest.TestCase):
 
     def test_flow(self):
         L, S, S2 = self.lect, self.stu, self.stu2
-        # đăng ký lại cùng tài khoản Firebase -> 409; token sai -> 401; vai trò sai -> 400
         again = {"id_token": "uid-sv@x.vn|sv@x.vn|SV A", "name": "x", "role": "student"}
         self.assertEqual(S.post("/api/register", json=again).status_code, 409)
         self.assertEqual(S.post("/api/register", json={**again, "id_token": "bad"}).status_code, 401)
-        self.assertEqual(S.post("/api/register", json={**again, "id_token": "u9|n@x.vn|N", "role": "admin"}).status_code, 400)
-        # chưa đăng nhập
+        forged = edumate.app.test_client().post("/api/register", json={
+            "id_token": "u9|n@x.vn|N", "name": "N", "role": "admin"
+        })
+        self.assertEqual((forged.status_code, forged.get_json()["user"]["role"]), (201, "student"))
         self.assertEqual(edumate.app.test_client().get("/api/courses").status_code, 401)
-        # sinh viên không được tạo môn
         self.assertEqual(S.post("/api/courses", json={"code": "X", "name": "X"}).status_code, 403)
-        # giảng viên tạo 2 môn, buổi học trùng giờ nhau
         c1 = L.post("/api/courses", json={"code": "cs101", "name": "Intro"}).get_json()["id"]
         c2 = L.post("/api/courses", json={"code": "ma101", "name": "Calculus"}).get_json()["id"]
         ok = L.post(f"/api/courses/{c1}/sessions", json={"weekday": 0, "start": "07:00", "end": "09:00", "room": "A1"})
         self.assertEqual(ok.status_code, 201)
-        # GV không dạy 2 lớp cùng lúc
         self.assertEqual(L.post(f"/api/courses/{c2}/sessions", json={"weekday": 0, "start": "08:00", "end": "10:00"}).status_code, 409)
         self.assertEqual(L.post(f"/api/courses/{c2}/sessions", json={"weekday": 0, "start": "09:00", "end": "11:00"}).status_code, 201)
-        # sinh viên đăng ký cả 2 môn: liền kề nên OK
         self.assertEqual(S.post(f"/api/courses/{c1}/enroll").status_code, 201)
         self.assertEqual(S.post(f"/api/courses/{c1}/enroll").status_code, 409)
         self.assertEqual(S.post(f"/api/courses/{c2}/enroll").status_code, 201)
-        # thời khóa biểu tự sinh
         days = S.get("/api/timetable").get_json()["days"]
         self.assertEqual([x["course_code"] for x in days[0]], ["CS101", "MA101"])
-        # deadline: GV tạo, SV thấy; SV khác (chưa đăng ký) không thấy
         due = (datetime.now(edumate.VN_TZ) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
         self.assertEqual(L.post(f"/api/courses/{c1}/deadlines", json={"title": "BT1", "kind": "assignment", "due_at": due}).status_code, 201)
         self.assertEqual(S.post(f"/api/courses/{c1}/deadlines", json={"title": "x", "kind": "exam", "due_at": due}).status_code, 403)
@@ -103,7 +98,6 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(S2.post(f"/api/deadlines/{dls[0]['id']}/done", json={"done": True}).status_code, 403)
         S.post(f"/api/deadlines/{dls[0]['id']}/done", json={"done": True})
         self.assertTrue(S.get("/api/deadlines").get_json()["deadlines"][0]["done"])
-        # hỏi đáp: SV chưa đăng ký không được hỏi; SV đã đăng ký hỏi, GV trả lời
         self.assertEqual(S2.post(f"/api/courses/{c1}/questions", json={"title": "t", "body": "b"}).status_code, 403)
         self.assertEqual(S.post(f"/api/courses/{c1}/questions", json={"title": "Hỏi", "body": "<b>?</b>"}).status_code, 201)
         q = S.get("/api/questions").get_json()["questions"][0]
@@ -111,37 +105,51 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(S2.post(f"/api/questions/{q['id']}/answers", json={"body": "chen ngang"}).status_code, 403)
         q = L.get("/api/questions").get_json()["questions"][0]
         self.assertEqual((len(q["answers"]), q["answers"][0]["author_role"]), (1, "lecturer"))
-        # hủy đăng ký rồi không còn thấy môn trong thời khóa biểu
         S.delete(f"/api/courses/{c1}/enroll")
         self.assertEqual(len(S.get("/api/timetable").get_json()["days"][0]), 1)
+
+    def test_register_always_assigns_student_role(self):
+        c = edumate.app.test_client()
+        registrations = [
+            ("uid-register-lecturer", "register-lecturer@x.vn", {"role": "lecturer"}),
+            ("uid-register-default", "register-default@x.vn", {}),
+        ]
+        for uid, email, extra in registrations:
+            with self.subTest(role=extra.get("role")):
+                response = c.post("/api/register", json={
+                    "id_token": f"{uid}|{email}|New User", "name": "New User", **extra
+                })
+                self.assertEqual(response.status_code, 201)
+                self.assertEqual(response.get_json()["user"]["role"], "student")
 
     def test_second_lecturer_takes_existing_course(self):
         client = edumate.app.test_client
         A, B, C, S = client(), client(), client(), client()
-        reg = lambda c, n, e, r: c.post("/api/register", json={"id_token": f"uid-{e}|{e}|{n}", "name": n, "role": r})
         for c, n, e, r in [(A, "GV Một", "gv1@y.vn", "lecturer"), (B, "GV Hai", "gv2@y.vn", "lecturer"),
                            (C, "GV Ba", "gv3@y.vn", "lecturer"), (S, "SV Y", "svy@y.vn", "student")]:
-            self.assertEqual(reg(c, n, e, r).status_code, 201)
+            uid = f"uid-{e}"
+            if r == "lecturer":
+                edumate.store.create("users", uid, {"name": n, "email": e, "role": r})
+                response = c.post("/api/login", json={"id_token": f"{uid}|{e}|{n}"})
+                self.assertEqual(response.status_code, 200)
+            else:
+                response = c.post("/api/register", json={"id_token": f"{uid}|{e}|{n}", "name": n})
+                self.assertEqual(response.status_code, 201)
         cid = A.post("/api/courses", json={"code": "PH201", "name": "Vật lý 2"}).get_json()["id"]
         A.post(f"/api/courses/{cid}/sessions", json={"weekday": 4, "start": "07:00", "end": "09:00"})
         S.post(f"/api/courses/{cid}/enroll")
         S.post(f"/api/courses/{cid}/questions", json={"title": "Câu hỏi", "body": "nội dung"})
         qid = A.get("/api/questions").get_json()["questions"][0]["id"]
-
-        # B chưa phụ trách: không thấy câu hỏi, không trả lời, không thêm lịch/bài tập
         self.assertEqual(B.get("/api/questions").get_json()["questions"], [])
         self.assertEqual(B.post(f"/api/questions/{qid}/answers", json={"body": "x"}).status_code, 403)
         self.assertEqual(B.post(f"/api/courses/{cid}/sessions", json={"weekday": 1, "start": "07:00", "end": "09:00"}).status_code, 403)
         mine = lambda cl: next(c for c in cl.get("/api/courses").get_json()["courses"] if c["id"] == cid)
         self.assertEqual((mine(B)["mine"], mine(B)["is_owner"], mine(B)["deadlines"]), (False, False, []))
-        self.assertEqual(S.post(f"/api/courses/{cid}/teach").status_code, 403)  # sinh viên không nhận phụ trách được
+        self.assertEqual(S.post(f"/api/courses/{cid}/teach").status_code, 403)
 
-        # C đang dạy môn khác trùng giờ -> không nhận được
         other = C.post("/api/courses", json={"code": "PH203", "name": "y"}).get_json()["id"]
         C.post(f"/api/courses/{other}/sessions", json={"weekday": 4, "start": "08:00", "end": "10:00"})
         self.assertEqual(C.post(f"/api/courses/{cid}/teach").status_code, 409)
-
-        # B nhận phụ trách -> thấy và trả lời câu hỏi, thêm lịch, bài tập, kỳ thi
         self.assertEqual(B.post(f"/api/courses/{cid}/teach").status_code, 201)
         self.assertEqual(B.post(f"/api/courses/{cid}/teach").status_code, 409)
         self.assertEqual([q["id"] for q in B.get("/api/questions").get_json()["questions"]], [qid])
@@ -153,12 +161,10 @@ class ApiTests(unittest.TestCase):
         c = mine(B)
         self.assertEqual((c["mine"], c["is_owner"], sorted(d["kind"] for d in c["deadlines"])), (True, False, ["assignment", "exam"]))
         self.assertEqual(c["lecturer_name"], "GV Một, GV Hai")
-        self.assertEqual(len(mine(A)["deadlines"]), 2)  # chủ môn cũng thấy
-        self.assertEqual(mine(S)["deadlines"], [])  # sinh viên không nhận danh sách quản lý
+        self.assertEqual(len(mine(A)["deadlines"]), 2)
+        self.assertEqual(mine(S)["deadlines"], [])
         self.assertEqual(len(S.get("/api/deadlines").get_json()["deadlines"]), 2)
         self.assertEqual(S.get("/api/questions").get_json()["questions"][0]["answers"][0]["author_name"], "GV Hai")
-
-        # chủ môn không thể thôi phụ trách; B thôi thì mất quyền
         self.assertEqual(A.delete(f"/api/courses/{cid}/teach").status_code, 403)
         self.assertEqual(B.delete(f"/api/courses/{cid}/teach").status_code, 200)
         self.assertEqual(B.delete(f"/api/courses/{cid}/teach").status_code, 409)
@@ -171,13 +177,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(c.post("/api/login", json={}).status_code, 401)
         self.assertIsNone(c.get("/api/me").get_json()["user"])
         r = c.post("/api/login", json={"id_token": "uid-gv@x.vn|gv@x.vn|GV A"})
-        self.assertEqual((r.status_code, r.get_json()["user"]["role"]), (200, "lecturer"))  # giữ nguyên vai trò đã đăng ký
+        self.assertEqual((r.status_code, r.get_json()["user"]["role"]), (200, "lecturer"))
         c.post("/api/logout")
         self.assertIsNone(c.get("/api/me").get_json()["user"])
 
     def test_login_without_profile_creates_student(self):
         c = edumate.app.test_client()
-        r = c.post("/api/login", json={"id_token": "uid-new|new@x.vn|"})  # tạo từ Firebase Console, chưa có hồ sơ
+        r = c.post("/api/login", json={"id_token": "uid-new|new@x.vn|"})
         self.assertEqual(r.status_code, 200)
         u = c.get("/api/me").get_json()["user"]
         self.assertEqual((u["role"], u["email"], u["name"]), ("student", "new@x.vn", "new"))
@@ -223,7 +229,7 @@ class VerifyTokenTests(unittest.TestCase):
             pub = k.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
             return crypt.RSASigner.from_string(priv, key_id="k1"), pub.decode()
         cls.signer, pub = make_key()
-        cls.other_signer, _ = make_key()  # khóa lạ: kẻ giả mạo
+        cls.other_signer, _ = make_key()
         cls.patch = mock.patch("google.oauth2.id_token._fetch_certs", return_value={"k1": pub})
         cls.patch.start()
 
