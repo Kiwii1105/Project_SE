@@ -178,6 +178,21 @@ button{min-height:44px;padding:11px 18px;display:inline-flex;gap:9px;align-items
   .dl .grow{flex-basis:calc(100% - 60px)}
   .page-footer{flex-direction:column;gap:5px;padding-top:20px}
 }
+.session-flight {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  contain: layout style;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  will-change: transform;
+}
+.session-flight img { display: block; border-radius: 11px; opacity: 0; }
+:is([data-login-motion='collapse'], [data-login-motion='roll']) :is(#auth, #app, #userbox) { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -210,7 +225,7 @@ button{min-height:44px;padding:11px 18px;display:inline-flex;gap:9px;align-items
       <div class="story-footer"><span><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>Lịch học tự động</span><span><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Theo dõi hạn nộp</span><span><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Kết nối giảng viên</span></div>
     </aside>
     <div class="auth-panel">
-      <h2 id="authTitle">Chào bạn trở lại.</h2>
+      <h2 id="authTitle" tabindex="-1">Chào bạn trở lại.</h2>
       <p class="auth-intro" id="authIntro">Đăng nhập để tiếp tục ngày học của bạn.</p>
       <form id="loginForm" data-submit="login">
         <label class="field"><span>Email</span><input name="email" type="email" placeholder="ban@example.com" required autocomplete="username"></label>
@@ -245,7 +260,7 @@ button{min-height:44px;padding:11px 18px;display:inline-flex;gap:9px;align-items
     </div>
   </section>
   <section id="app" hidden>
-    <div class="workspace-heading"><div><h2 id="workspaceTitle">Học tập, có kế hoạch.</h2><p id="workspaceIntro">Sắp xếp lịch học. Theo sát mục tiêu của bạn.</p></div></div>
+    <div class="workspace-heading"><div><h2 id="workspaceTitle" tabindex="-1">Học tập, có kế hoạch.</h2><p id="workspaceIntro">Sắp xếp lịch học. Theo sát mục tiêu của bạn.</p></div></div>
     <nav id="tabs" aria-label="Điều hướng học tập">
       <button data-tab="courses"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>Môn học</button>
       <button data-tab="timetable"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>Thời khóa biểu</button>
@@ -257,7 +272,11 @@ button{min-height:44px;padding:11px 18px;display:inline-flex;gap:9px;align-items
   <footer class="page-footer"><span>EduMate · Cùng bạn học tốt hơn mỗi ngày.</span><span>SEEKers</span></footer>
 </main>
 <div id="toast" role="status"></div>
+<div class="session-flight" aria-hidden="true" hidden>
+  <img src="/static/brand/edumate-app-icon.png" alt="" width="46" height="46">
+</div>
 
+<script src="/static/session-motion.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -350,7 +369,7 @@ function courseCard(c){
         <select name="kind"><option value="assignment">Bài tập</option><option value="exam">Kỳ thi</option></select>
         <input type="datetime-local" name="due_at" required><button>Thêm</button></form>
     </details>` : '';
-  return `<article class="card course-card"><div class="course-identity"><div class="course-icon">${icon('book')}</div><div><div class="course-code">${esc(c.code)}</div><h3 class="course-name">${esc(c.name)}</h3></div></div>
+  return `<article class="card course-card" data-course-id="${esc(c.id)}"><div class="course-identity"><div class="course-icon">${icon('book')}</div><div><div class="course-code">${esc(c.code)}</div><h3 class="course-name">${esc(c.name)}</h3></div></div>
       <div class="course-meta">${icon('users')}<span>GV: ${esc(c.lecturer_name)}</span></div>
       ${badge ? `<div class="course-status">${badge}</div>` : ''}
       <div class="course-schedule"><h4>Lịch học</h4><ul class="list">${sessions}</ul></div>
@@ -419,6 +438,35 @@ async function viewQA(){
 }
 
 const views = { courses:viewCourses, timetable:viewTimetable, deadlines:viewDeadlines, qa:viewQA };
+const tabOrder = Object.keys(views);
+const panelItems = {
+  courses: ':scope > .course-grid > .course-card',
+  timetable: ':scope > .week > .day',
+  deadlines: ':scope > .card > .dl',
+  qa: ':scope > :is(.qa-toolbar, .qa-compose, article.card)',
+};
+let renderedTab = null;
+let renderVersion = 0;
+const tabAnimations = [];
+
+function stopTabAnimations(){
+  for (const animation of tabAnimations.splice(0)) animation.cancel();
+}
+
+function animatePanelItems(panel, tab){
+  const items = panel.querySelectorAll(panelItems[tab] + ', :scope > .empty-state');
+  Array.from(items).slice(0, 8).forEach((item, index) => {
+    tabAnimations.push(item.animate([
+      { opacity: .45, transform: 'translateY(6px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], {
+      duration: 230,
+      delay: 35 + index * 24,
+      easing: 'cubic-bezier(.22, .7, .22, 1)',
+      fill: 'backwards',
+    }));
+  });
+}
 
 let fieldSequence = 0;
 function labelFields(){
@@ -431,19 +479,206 @@ function labelFields(){
   });
   document.querySelectorAll('#content > p.muted').forEach(el => { el.className = 'empty-state'; el.insertAdjacentHTML('afterbegin', `<span class="empty-icon">${icon(state.tab === 'qa' ? 'chat' : state.tab === 'timetable' ? 'calendar' : state.tab === 'deadlines' ? 'clock' : 'book')}</span>`); });
 }
-async function render(){
-  document.querySelectorAll('#tabs button').forEach(b => { const active = b.dataset.tab === state.tab; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); });
-  try { $('#content').innerHTML = await views[state.tab](); labelFields(); }
-  catch(e){ if(e.status === 401) setUser(null); else toast(e.message); }
+function updateTabSelection(tab){
+  document.querySelectorAll('#tabs button').forEach(button => {
+    const active = button.dataset.tab === tab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+}
+
+async function render(animateTab = false, beforeSwap){
+  const version = ++renderVersion;
+  const tab = state.tab;
+  const panel = $('#content');
+  const direction = renderedTab ? Math.sign(tabOrder.indexOf(tab) - tabOrder.indexOf(renderedTab)) : 0;
+  const shouldAnimate = animateTab && direction && motionAllowed(panel);
+
+  stopTabAnimations();
+  updateTabSelection(tab);
+  try {
+    const markup = await views[tab]();
+    if (version !== renderVersion) return;
+
+    if (shouldAnimate) {
+      const outgoing = panel.animate([
+        { opacity: 1, transform: 'translateX(0)' },
+        { opacity: 0, transform: `translateX(${-direction * 9}px)` },
+      ], { duration: 125, easing: 'ease-in', fill: 'forwards' });
+      tabAnimations.push(outgoing);
+      await outgoing.finished.catch(() => {});
+      if (version !== renderVersion) return;
+      stopTabAnimations();
+    }
+
+    if (beforeSwap) {
+      await beforeSwap();
+      if (version !== renderVersion) return;
+    }
+    panel.innerHTML = markup;
+    renderedTab = tab;
+    labelFields();
+
+    if (shouldAnimate) {
+      tabAnimations.push(panel.animate([
+        { opacity: 0, transform: `translateX(${direction * 13}px)` },
+        { opacity: 1, transform: 'translateX(0)' },
+      ], { duration: 300, easing: 'cubic-bezier(.22, .7, .22, 1)' }));
+      animatePanelItems(panel, tab);
+    }
+  } catch (error) {
+    if (version !== renderVersion) return;
+    if (error.status === 401) {
+      setUser(null);
+    } else {
+      if (renderedTab) {
+        state.tab = renderedTab;
+        updateTabSelection(renderedTab);
+      }
+      toast(error.message);
+    }
+  }
 }
 
 /* ---------- Actions ---------- */
 const done = (msg, then = render) => { toast(msg, false); return then(); };
+
+function showEnrollmentResult(id, enrolled, restoreFocus, previousLayout){
+  if (state.tab !== 'courses') return;
+  const card = $(`#content [data-course-id="${CSS.escape(id)}"]`);
+  const nextAction = enrolled ? 'unenroll' : 'enroll';
+  const nextButton = card?.querySelector(`[data-click="${nextAction}"]`);
+  if (!nextButton) return;
+  if (restoreFocus && document.activeElement === document.body) {
+    nextButton.focus({ preventScroll: true });
+  }
+  if (!previousLayout || !motionAllowed(card)) return;
+
+  const endWidth = nextButton.getBoundingClientRect().width;
+  const collapsed = { height: '0px', marginTop: '0px', overflow: 'hidden' };
+  const statusEasing = 'cubic-bezier(.25, .65, .35, 1)';
+  if (enrolled) {
+    const status = card.querySelector('.course-status');
+    const expanded = {
+      height: `${status.getBoundingClientRect().height}px`,
+      marginTop: getComputedStyle(status).marginTop,
+      overflow: 'hidden',
+    };
+    status.animate([collapsed, expanded], { duration: 460, easing: statusEasing });
+  } else if (previousLayout.statusHeight !== undefined) {
+    const spacer = document.createElement('div');
+    spacer.className = 'course-status';
+    spacer.setAttribute('aria-hidden', 'true');
+    card.querySelector('.course-schedule').before(spacer);
+    const settle = spacer.animate([
+      { height: `${previousLayout.statusHeight}px`, marginTop: previousLayout.statusMargin },
+      collapsed,
+    ], { duration: 420, easing: statusEasing, fill: 'forwards' });
+    settle.finished.then(() => spacer.remove(), () => spacer.remove());
+  }
+  nextButton.animate([
+    { opacity: 0, width: `${previousLayout.buttonWidth}px`, whiteSpace: 'nowrap', overflow: 'hidden' },
+    { opacity: 1, width: `${endWidth}px`, whiteSpace: 'nowrap', overflow: 'hidden' },
+  ], { duration: 660, easing: 'cubic-bezier(.22, .7, .22, 1)' });
+  if (!enrolled) return;
+
+  const badge = card.querySelector('.course-status .badge');
+  const shadow = getComputedStyle(card).boxShadow;
+  card.animate([
+    { boxShadow: shadow },
+    { boxShadow: '0 0 0 3px color-mix(in srgb, var(--accent) 23%, transparent)', offset: .32 },
+    { boxShadow: shadow },
+  ], { duration: 860, easing: 'ease-out' });
+  badge.animate([
+    { opacity: 0, transform: 'translateY(4px) scale(.92)' },
+    { opacity: 1, transform: 'translateY(0) scale(1.02)', offset: .66 },
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+  ], { delay: 110, duration: 550, easing: 'cubic-bezier(.22, .7, .22, 1)', fill: 'backwards' });
+}
+
+async function changeEnrollment(id, button, enroll){
+  if (button.disabled) return;
+  const user = state.me;
+  const restoreFocus = document.activeElement === button;
+  const previousLayout = { buttonWidth: button.getBoundingClientRect().width };
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  const press = motionAllowed(button) ? button.animate([
+    { transform: 'scale(.96)' }, { transform: 'scale(1)' },
+  ], { duration: 260, easing: 'ease-out' }) : null;
+
+  let badgeExit;
+  const shrinkBadge = () => {
+    if (state.tab !== 'courses' || !button.isConnected || !motionAllowed(button)) return;
+    const badge = button.closest('.course-card').querySelector('.course-status .badge');
+    if (!badge) return;
+    const status = badge.parentElement;
+    previousLayout.statusHeight = status.getBoundingClientRect().height;
+    previousLayout.statusMargin = getComputedStyle(status).marginTop;
+    badgeExit = badge.animate([
+      { opacity: 1, transform: 'scale(1)', transformOrigin: 'left center' },
+      { opacity: 0, transform: 'scale(.62, .82)', transformOrigin: 'left center' },
+    ], { duration: 460, easing: 'cubic-bezier(.26, .62, .33, 1)', fill: 'forwards' });
+    return badgeExit.finished.catch(() => {});
+  };
+
+  try {
+    await Promise.all([
+      api(`/courses/${id}/enroll`, enroll ? 'POST' : 'DELETE'),
+      press?.finished.catch(() => {}),
+    ]);
+    if (state.me !== user) return;
+    if (enroll) {
+      await done('Đăng ký thành công — bài tập của môn đã hiện ở tab Bài tập');
+    } else {
+      await done('Đã hủy đăng ký', () => render(false, shrinkBadge));
+    }
+    if (state.me === user) showEnrollmentResult(id, enroll, restoreFocus, previousLayout);
+  } finally {
+    badgeExit?.cancel();
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
+
+function showDeadlineCompletion(checkbox){
+  const row = checkbox.closest('.dl.done');
+  const summary = row?.querySelector('.grow');
+  if (!summary || !motionAllowed(checkbox)) return;
+
+  checkbox.animate([
+    { opacity: .55, transform: 'scale(.78)' },
+    { opacity: 1, transform: 'scale(1.16)', offset: .68 },
+    { opacity: 1, transform: 'scale(1)' },
+  ], { duration: 340, easing: 'cubic-bezier(.22, .7, .22, 1)' });
+  summary.animate(
+    [{ opacity: 1 }, { opacity: getComputedStyle(summary).opacity }],
+    { delay: 280, duration: 470, easing: 'ease-out', fill: 'backwards' },
+  );
+  summary.querySelector('strong')?.animate(
+    [{ textDecorationColor: 'transparent' }, { textDecorationColor: 'currentColor' }],
+    { delay: 280, duration: 470, easing: 'ease-out', fill: 'backwards' },
+  );
+}
+
+function showDeadlineReopened(checkbox, previousOpacity){
+  const row = checkbox.closest('.dl');
+  if (!row || previousOpacity === undefined || !motionAllowed(checkbox)) return;
+
+  checkbox.animate([
+    { opacity: 0, transform: 'scale(.86)' },
+    { opacity: 1, transform: 'scale(1)' },
+  ], { duration: 225, easing: 'ease-out' });
+  const reveal = { delay: 170, duration: 450, easing: 'ease-out', fill: 'backwards' };
+  row.querySelector('.grow').animate([{ opacity: previousOpacity }, { opacity: 1 }], reveal);
+  row.querySelector(':scope > .badge')?.animate([{ opacity: 0 }, { opacity: 1 }], reveal);
+}
+
 const actions = {
   async login(d){
     const fb = await firebase();
     const cred = await fb.signInWithEmailAndPassword(fb.auth, d.email, d.password);
-    setUser((await api('/login','POST',{ id_token: await cred.user.getIdToken() })).user);
+    await changeSession((await api('/login','POST',{ id_token: await cred.user.getIdToken() })).user);
   },
   async register(d){
     const fb = await firebase();
@@ -453,9 +688,16 @@ const actions = {
     setUser((await api('/register','POST',{ id_token, name:d.name })).user);
   },
   async logout(){
-    await api('/logout','POST');
-    if(fbPromise){ try { const fb = await fbPromise; await fb.signOut(fb.auth); } catch {} }
-    setUser(null);
+    const button = $('[data-click="logout"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await api('/logout','POST');
+      if(fbPromise){ try { const fb = await fbPromise; await fb.signOut(fb.auth); } catch {} }
+      await changeSession(null);
+    } finally {
+      button.disabled = false;
+    }
   },
   async newCourse(d){ await api('/courses','POST',d); await done('Đã tạo môn học'); },
   async addSession(d,id){ state.open.add(id); await api(`/courses/${id}/sessions`,'POST',d); await done('Đã thêm buổi học'); },
@@ -464,15 +706,49 @@ const actions = {
   async delDeadline(_,id){ await api(`/deadlines/${id}`,'DELETE'); await done('Đã xóa bài tập'); },
   async teach(_,id){ await api(`/courses/${id}/teach`,'POST'); await done('Bạn đã nhận phụ trách môn này — câu hỏi của sinh viên sẽ hiện ở tab Hỏi đáp'); },
   async leave(_,id){ await api(`/courses/${id}/teach`,'DELETE'); await done('Đã thôi phụ trách môn này'); },
-  async enroll(_,id){ await api(`/courses/${id}/enroll`,'POST'); await done('Đăng ký thành công — bài tập của môn đã hiện ở tab Bài tập'); },
-  async unenroll(_,id){ await api(`/courses/${id}/enroll`,'DELETE'); await done('Đã hủy đăng ký'); },
-  async toggleDone(d,id){ await api(`/deadlines/${id}/done`,'POST',d); await render(); },
+  enroll(_, id, button){ return changeEnrollment(id, button, true); },
+  unenroll(_, id, button){ return changeEnrollment(id, button, false); },
+  async toggleDone({ done }, id, checkbox){
+    if (checkbox.disabled) return;
+    const user = state.me;
+    const restoreFocus = document.activeElement === checkbox;
+    checkbox.checked = !done;
+    checkbox.disabled = true;
+    checkbox.setAttribute('aria-busy', 'true');
+    let tickExit;
+    let previousOpacity;
+    const hideTick = () => {
+      if (state.tab !== 'deadlines' || !checkbox.isConnected || !motionAllowed(checkbox)) return;
+      tickExit = checkbox.animate([
+        { opacity: 1, transform: 'scale(1)' },
+        { opacity: 0, transform: 'scale(.72)' },
+      ], { duration: 240, easing: 'ease-in-out', fill: 'forwards' });
+      return tickExit.finished.catch(() => {}).then(() => {
+        previousOpacity = getComputedStyle(checkbox.closest('.dl').querySelector('.grow')).opacity;
+      });
+    };
+    try {
+      await api(`/deadlines/${id}/done`, 'POST', { done });
+      if (state.me !== user) return;
+      await render(false, done ? undefined : hideTick);
+      if (state.me !== user || state.tab !== 'deadlines') return;
+      const updated = $(`#content [data-change="toggleDone"][data-id="${CSS.escape(id)}"]`);
+      if (!updated || updated.checked !== done) return;
+      if (restoreFocus && document.activeElement === document.body) updated.focus({ preventScroll: true });
+      if (done) showDeadlineCompletion(updated);
+      else showDeadlineReopened(updated, previousOpacity);
+    } finally {
+      tickExit?.cancel();
+      checkbox.disabled = false;
+      checkbox.removeAttribute('aria-busy');
+    }
+  },
   async ask(d){ await api(`/courses/${d.course_id}/questions`,'POST',{title:d.title, body:d.body}); await done('Đã gửi câu hỏi'); },
   async reply(d,id){ await api(`/questions/${id}/answers`,'POST',d); await render(); },
   async qFilter(d){ state.qCourse = d.value; await render(); },
 };
-async function run(name, data, id){
-  try { await actions[name](data, id); } catch(e){ if(name === 'login' || name === 'register'){ const box = $('#authError'); box.textContent = errMsg(e); box.hidden = false; box.focus(); } else { toast(errMsg(e)); if(state.me) render(); } }
+async function run(name, data, id, button){
+  try { await actions[name](data, id, button); } catch(e){ if(name === 'login' || name === 'register'){ const box = $('#authError'); box.textContent = errMsg(e); box.hidden = false; box.focus(); } else { toast(errMsg(e)); if(state.me) render(); } }
 }
 document.addEventListener('submit', async e => {
   const f = e.target.closest('form[data-submit]'); if(!f) return;
@@ -485,12 +761,12 @@ document.addEventListener('submit', async e => {
   finally { if(button){ button.disabled = false; button.innerHTML = old; } }
 });
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-tab]'); if(t){ state.tab = t.dataset.tab; return render(); }
-  const b = e.target.closest('[data-click]'); if(b) run(b.dataset.click, {}, b.dataset.id);
+  const t = e.target.closest('[data-tab]'); if(t){ state.tab = t.dataset.tab; return render(true); }
+  const b = e.target.closest('[data-click]'); if(b) run(b.dataset.click, {}, b.dataset.id, b);
 });
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-change]'); if(!el) return;
-  run(el.dataset.change, el.type === 'checkbox' ? { done: el.checked } : { value: el.value }, el.dataset.id);
+  run(el.dataset.change, el.type === 'checkbox' ? { done: el.checked } : { value: el.value }, el.dataset.id, el);
 });
 document.addEventListener('toggle', e => {
   const d = e.target; if(!d.matches || !d.matches('details[data-id]')) return;
@@ -520,7 +796,27 @@ $('#authSwitch').addEventListener('click', e => {
   $('#authError').hidden = true;
   e.target.textContent = registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký';
 });
+function motionAllowed(element){
+  const forceMotion = new URLSearchParams(location.search).get('motion') === 'on';
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return (!reduceMotion || forceMotion) && typeof element.animate === 'function';
+}
+
+async function changeSession(user){
+  ++renderVersion;
+  stopTabAnimations();
+  if (motionAllowed($('.session-flight')) && window.animateSessionChange) {
+    await window.animateSessionChange(Boolean(user), () => setUser(user));
+  } else {
+    await setUser(user);
+  }
+  $(state.me ? '#workspaceTitle' : '#authTitle').focus({ preventScroll: true });
+}
+
 function setUser(u){
+  ++renderVersion;
+  stopTabAnimations();
+  renderedTab = null;
   state.me = u; state.tab = 'courses'; state.qCourse = ''; state.open.clear();
   registering = false;
   passwordFields.forEach(({ input, button }) => showPassword(input, button, false));
@@ -531,7 +827,7 @@ function setUser(u){
   $('#authError').hidden = true;
   $('#headerCaption').hidden = !!u;
   $('#auth').hidden = !!u; $('#app').hidden = !u; $('#userbox').hidden = !u;
-  if(u){ $('#workspaceTitle').textContent = `Chào ${u.name.split(' ').filter(Boolean).slice(-1)[0] || 'bạn'}, cùng học tốt hơn.`; $('#whoami').textContent = `${u.name} · ${u.role === 'student' ? 'Sinh viên' : 'Giảng viên'}`; render(); }
+  if(u){ $('#workspaceTitle').textContent = `Chào ${u.name.split(' ').filter(Boolean).slice(-1)[0] || 'bạn'}, cùng học tốt hơn.`; $('#whoami').textContent = `${u.name} · ${u.role === 'student' ? 'Sinh viên' : 'Giảng viên'}`; return render(); }
 }
 api('/me').then(r => setUser(r.user)).catch(() => setUser(null));
 </script>
