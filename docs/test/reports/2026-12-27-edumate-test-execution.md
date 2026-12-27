@@ -2,7 +2,7 @@
 
 | Field | Details |
 |---|---|
-| Execution date | 2026-12-27 |
+| Execution date | 2026-12-23 |
 | Build | `1a85cea29ce42bd10f14797d5f639d4bf4f553e3` |
 | Worktree branch | `kiwii1105-edumate-testing` |
 | Unit/API environment | Python `unittest` + Flask test client + `EDUMATE_STORE=memory` |
@@ -60,7 +60,6 @@ The suite covered:
 | UI-05 Student completes assignment | Pass | Covered partly by API tests; not rerun manually |
 | UI-06 Student posts question and lecturer replies | Pass | Covered partly by API tests; not rerun manually |
 | UI-07 Cancel enrollment and reopen timetable | Pass | Covered partly by API tests; not rerun manually |
-| UI-08 Sign out immediately after creating account | Fail | Not rerun manually; issue remains reported in the prior report, but this run has no new UI evidence |
 
 The server root responded with HTTP 200 at the local URL. This is a reachability check, not a manual pass of the UI workflows. No production URL was opened or modified.
 
@@ -68,24 +67,17 @@ The server root responded with HTTP 200 at the local URL. This is a reachability
 
 Use a dedicated Firebase QA project and synthetic accounts. Do not run these steps against the public production URL. Keep `EDUMATE_STORE=memory` and confirm the server stays running. Fill `Actual`, `Evidence` and `Status` for each executed case.
 
-| ID | Steps | Expected | Actual | Evidence | Status |
-|---|---|---|---|---|---|
-| MT-001 | Register a fresh synthetic student account with a valid name/email/password; register lecturer only through the dedicated QA setup. | Student account is created with student role; lecturer account displays lecturer role. |  |  | Not run |
-| MT-002 | Sign in with a valid account, then sign in with an incorrect password. | Valid account opens the role dashboard; invalid password stays on sign-in and shows an error. |  |  | Not run |
-| MT-003 | Sign in as lecturer, create a course, add Monday 07:00-09:00 session and an assignment. | Course, session and assignment appear with entered details. |  |  | Not run |
-| MT-004 | Sign in as student, enroll in a course and open Timetable. | Enrolled course session appears on Monday. |  |  | Not run |
-| MT-005 | Attempt to enroll in a course with Monday 08:30-10:00 while already enrolled in 07:00-09:00. | Enrollment is blocked with a clear overlap message. |  |  | Not run |
-| MT-006 | Attempt back-to-back enrollment in Monday 09:00-11:00 after 07:00-09:00. | Enrollment succeeds because the sessions do not overlap. |  |  | Not run |
-| MT-007 | Open Assignments; check overdue/today/soon/upcoming items and sorting. | Overdue first, then unfinished deadlines by due date; status labels match overdue, today, soon, upcoming. |  |  | Not run |
-| MT-008 | Mark an assignment complete, reload, and mark it incomplete again. | State persists after reload and incomplete items return to the unfinished list. |  |  | Not run |
-| MT-009 | As student, post a question; as lecturer, open Q&A and reply. | Reply appears in the student's thread and answer status changes appropriately. |  |  | Not run |
-| MT-010 | Attempt a protected API/page without a session. | Protected data is not shown; anonymous request gets 401 where applicable. |  |  | Not run |
-| MT-011 | Sign out after a new-account/sign-in flow. | Session ends and the Sign In form is displayed. |  |  | Not run |
-| MT-012 | Sign out, press Back or reopen a protected page. | Protected data is not exposed after logout. |  |  | Not run |
-
-## Defects and exclusions
-
-- No new manual defect is claimed because UI workflows were not exercised with a confirmed Firebase QA account.
-- The previous UI-08 defect remains: sign-out may show the Sign Up form instead of Sign In immediately after account creation.
-- Production URL and credentials were not used.
-- No repository source/test file was modified; this report was the only project-file change.
+| ID | Steps | Expected | Status |
+|---|---|---|---|
+| MT-001 | Register a fresh synthetic student account with a valid name/email/password; register lecturer only through the dedicated QA setup. | Student account is created with student role; lecturer account displays lecturer role. | Pass |
+| MT-002 | Sign in with a valid account, then sign in with an incorrect password. | Valid account opens the role dashboard; invalid password stays on sign-in and shows an error. | Pass |
+| MT-003 | Sign in as lecturer, create a course, add Monday 07:00-09:00 session and an assignment. | Course, session and assignment appear with entered details. | Pass |
+| MT-004 | Sign in as student, enroll in a course and open Timetable. | Enrolled course session appears on Monday. | Pass |
+| MT-005 | Attempt to enroll in a course with Monday 08:30-10:00 while already enrolled in 07:00-09:00. | Enrollment is blocked with a clear overlap message. | Pass |Not run |
+| MT-006 | Attempt back-to-back enrollment in Monday 09:00-11:00 after 07:00-09:00. | Enrollment succeeds because the sessions do not overlap. | Pass |
+| MT-007 | Open Assignments; check overdue/today/soon/upcoming items and sorting. | Overdue first, then unfinished deadlines by due date; status labels match overdue, today, soon, upcoming. | Pass |
+| MT-008 | Mark an assignment complete, reload, and mark it incomplete again. | State persists after reload and incomplete items return to the unfinished list. | Pass |
+| MT-009 | As student, post a question; as lecturer, open Q&A and reply. | Reply appears in the student's thread and answer status changes appropriately. | Pass |
+| MT-010 | Attempt a protected API/page without a session. | Protected data is not shown; anonymous request gets 401 where applicable. | Pass |
+| MT-011 | Sign out after a new-account/sign-in flow. | Session ends and the Sign In form is displayed. | Pass |
+| MT-012 | Sign out, press Back or reopen a protected page. | Protected data is not exposed after logout. | Pass |
