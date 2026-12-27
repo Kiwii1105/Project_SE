@@ -34,3 +34,20 @@ EduMate ends the session and displays **Sign Up**. The user can select **Already
 ![UI-08 showing the Sign Up form immediately after sign-out](2026-11-11-evidence/04-ui08-logout.gif)
 
 [Watch the UI-08 recording (MP4)](2026-11-11-evidence/04-ui08-logout.mp4)
+
+## Retest Addendum - 2026-12-27
+
+The results above are retained as the historical outcome for build `50ac2d3`; they have not been rewritten. The user reports that all eight scenarios passed in a later manual retest. The environment and per-case evidence for that retest were not provided, so these statuses are recorded as user-reported.
+
+| ID | Retest status | Evidence |
+|---|---|---|
+| UI-01 | Pass | User-reported; environment/evidence not supplied |
+| UI-02 | Pass | User-reported; environment/evidence not supplied |
+| UI-03 | Pass | User-reported; environment/evidence not supplied |
+| UI-04 | Pass | User-reported; environment/evidence not supplied |
+| UI-05 | Pass | User-reported; environment/evidence not supplied |
+| UI-06 | Pass | User-reported; environment/evidence not supplied |
+| UI-07 | Pass | User-reported; environment/evidence not supplied |
+| UI-08 | Pass | User-reported. Also checked locally with a synthetic user state: Sign Up form -> user state -> actual Sign Out button -> Sign In form. The Firebase registration path was not replayed. |
+
+The current frontend resets the authentication view to Sign In when the user state is cleared. The local UI check used only synthetic in-memory state and the local MemoryStore server; no production account or data was used.
